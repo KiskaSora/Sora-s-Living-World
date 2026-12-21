@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as m from '../modules/silk/model.js';
+const draft={id:'a',direction:'incoming',from:'Цзе Хуан',to:'Жолань',body:'Береги себя.',method:'bird'};
+const event=(action)=>({patch:{moduleData:{silk:action}}});
+const w={clock:{day:1,minute:60}};
+const created=m=>m.reduceLetters([],event({type:'create',letter:draft}));
+test('draft validates and cannot appear as received',()=>{const a=created(m);assert.equal(a.length,1);assert.equal(m.phase(a[0],w.clock),'draft');assert.equal(m.reduceLetters([],event({type:'create',letter:{...draft,body:''}})).length,0)});
+test('delivery uses story minutes, not wall time',()=>{const a=m.reduceLetters(created(m),event({type:'send',id:'a',delay:90}),w);assert.equal(m.phase(a[0],{day:1,minute:149}),'transit');assert.equal(m.phase(a[0],{day:1,minute:150}),'delivered');assert.equal(m.phase(a[0],null),'transit')});
+test('read before delivery rejected; delivered letter can be opened',()=>{let a=m.reduceLetters(created(m),event({type:'send',id:'a',delay:90}),w);a=m.reduceLetters(a,event({type:'read',id:'a'}),w);assert.equal(a[0].read,false);a=m.reduceLetters(a,event({type:'read',id:'a'}),{clock:{day:1,minute:150}});assert.equal(a[0].read,true)});
+test('unknown story time needs manual delivery; cancellation stays cancelled',()=>{let a=m.reduceLetters(created(m),event({type:'send',id:'a',delay:60}),{clock:null});assert.equal(m.phase(a[0],{day:5,minute:1}),'transit');a=m.reduceLetters(a,event({type:'deliver',id:'a'}),{});assert.equal(m.phase(a[0],null),'delivered');let b=m.reduceLetters(created(m),event({type:'send',id:'a',delay:60}),w);b=m.reduceLetters(b,event({type:'cancel',id:'a'}),w);assert.equal(m.phase(b[0],{day:8,minute:0}),'cancelled')});
+test('draft edits only, duplicate create ignored, archive only delivered',()=>{let a=created(m);a=m.reduceLetters(a,event({type:'create',letter:draft}),w);assert.equal(a.length,1);a=m.reduceLetters(a,event({type:'edit',id:'a',letter:{...draft,body:'Новое'}}),w);assert.equal(a[0].body,'Новое');a=m.reduceLetters(a,event({type:'send',id:'a',delay:0}),w);a=m.reduceLetters(a,event({type:'edit',id:'a',letter:draft}),w);assert.equal(a[0].body,'Новое');a=m.reduceLetters(a,event({type:'archive',id:'a'}),w);assert.equal(a[0].archived,true)});
+test('copy text cannot reveal unopened incoming letter',()=>{let a=created(m);assert.equal(m.readableText(a[0],w.clock),'');a=m.reduceLetters(a,event({type:'send',id:'a',delay:0}),w);assert.equal(m.readableText(a[0],w.clock),'');a=m.reduceLetters(a,event({type:'read',id:'a'}),w);assert.equal(m.readableText(a[0],w.clock).includes('Береги себя.'),true)});

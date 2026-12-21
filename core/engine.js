@@ -8,7 +8,7 @@ export function hash(s){let a=2166136261,b=5381;for(let i=0;i<s.length;i++){a=Ma
 
 export function prefixes(chat){let prev="root";return chat.map(m=>prev=hash(JSON.stringify([prev,m.name,m.is_user,m.is_system,m.swipe_id??0,m.mes??""])))}
 
-export function defaults(){return {version:1,settings:{enabled:true,auto:false,interval:3,depth:12,inject:false,budget:1200,mode:"observer",profile:"current",modules:{almanac:true}},journal:[]}}
+export function defaults(){return {version:1,settings:{enabled:true,auto:false,interval:3,depth:12,inject:false,budget:1200,mode:"observer",profile:"current",modules:{almanac:true,silk:true}},journal:[]}}
 
 export function emptyWorld(){return {clock:null,characters:[],events:[],intentions:[],knowledge:[],modules:{}}}
 

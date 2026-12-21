@@ -1,9 +1,9 @@
 import {normalizePrefs,clampPosition,visiblePins} from './launcher-model.js';
 
 const KEY='sora_living_world_launcher_v1';
-const PAGES={home:['Главная','fa-house'],almanac:['Almanac','fa-book-open'],core:['Настройки Core','fa-sliders'],widget:['Виджет и док','fa-gear']};
+const PAGES={home:['Главная','fa-house'],almanac:['Almanac','fa-book-open'],silk:['Письма','fa-envelope'],core:['Настройки Core','fa-sliders'],widget:['Виджет и док','fa-gear']};
 const ICONS={flower:'✿',lily:'⚜',butterfly:'🦋',paw:'🐾',fox:'🦊'};
-const PLANNED=[['Письма','fa-envelope'],['Отношения','fa-heart'],['Семья','fa-people-roof'],['Воспоминания','fa-book'],['Сокровища','fa-gem'],['События','fa-calendar-days'],['Тайны','fa-lock']];
+const PLANNED=[['Отношения','fa-heart'],['Семья','fa-people-roof'],['Воспоминания','fa-book'],['Сокровища','fa-gem'],['События','fa-calendar-days'],['Тайны','fa-lock']];
 function node(tag,text,cls){const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n}
 function icon(name){const n=node('i',null,'fa-solid '+name);n.setAttribute('aria-hidden','true');return n}
 function button(label,fn,cls='slwl-button',ico){const b=node('button',null,cls);b.type='button';if(ico)b.append(icon(ico));b.append(node('span',label));b.addEventListener('click',fn);return b}
@@ -15,7 +15,7 @@ function range(label,value,min,max,step,change){const l=node('label',null,'slwl-
 export function createLauncher(api){
  let prefs=read(),flower=null,dock=null,dialog=null,nav=null,content=null,host=null,fallback=null,active='home',lastChat=null,lastAvailable='',drag=null,skipClick=false,restoreFocus=null;
  const panels=new Map(),anchors=new Map(),originalOpen=new Map();
- function available(){return ['core',...(api.almanacEnabled()?['almanac']:[])]}
+ function available(){return ['core',...(api.almanacEnabled()?['almanac']:[]),...(api.silkEnabled()?['silk']:[])]}
  function persist(patch){prefs=normalizePrefs({...prefs,...patch});try{localStorage.setItem(KEY,JSON.stringify(prefs))}catch{}applyFlower();if(dock&&!dock.hidden)renderDock()}
  function place(x,y){const p=clampPosition(x,y,window.innerWidth,window.innerHeight,prefs.size);flower.style.left=p.x+'px';flower.style.top=p.y+'px';return p}
  function applyFlower(){if(!flower)return;flower.hidden=!prefs.visible||!api.session()||!api.coreEnabled();flower.style.setProperty('--slwl-size',prefs.size+'px');flower.style.setProperty('--slwl-opacity',String(prefs.opacity));flower.textContent=ICONS[prefs.icon];flower.setAttribute('aria-label','Открыть док Living World');if(flower.hidden){closeDock();return}
@@ -31,13 +31,13 @@ export function createLauncher(api){
  function close(){if(dialog?.open)dialog.close();else restore()}
  function showPanel(id){const p=panels.get(id);if(!p)return;if(!originalOpen.has(id))originalOpen.set(id,p.open);content.append(p);p.open=true}
  function tabs(){nav.replaceChildren();for(const id of ['home',...available().filter(x=>x!=='core'),'core','widget']){const [label,ic]=PAGES[id],b=button(label,()=>show(id),'slwl-tab',ic);b.classList.toggle('active',id===active);b.setAttribute('aria-current',id===active?'page':'false');nav.append(b)}}
- function show(id){if(!dialog?.open)return;if(id==='almanac'&&!available().includes(id))id='home';active=id;restore();content.replaceChildren();tabs();if(panels.has(id)){showPanel(id);return}
+ function show(id){if(!dialog?.open)return;if(['almanac','silk'].includes(id)&&!available().includes(id))id='home';active=id;restore();content.replaceChildren();tabs();if(panels.has(id)){showPanel(id);return}
  if(id==='home'){const head=node('div',null,'slwl-welcome');head.append(node('small','SORA’S LIVING WORLD'),node('h2','Маленькая вселенная'),node('p','Все инструменты твоих историй в одном месте.'));content.append(head);const grid=node('div',null,'slwl-grid');for(const k of available()){const [label,ic]=PAGES[k];grid.append(button(label,()=>show(k),'slwl-tile',ic))}grid.append(button('Виджет и док',()=>show('widget'),'slwl-tile','fa-gear'));content.append(grid,node('h4','Будущие модули'));const planned=node('div',null,'slwl-grid');for(const [label,ic] of PLANNED){const item=node('div',null,'slwl-tile slwl-planned');item.append(icon(ic),node('span',label),node('small','В разработке'));planned.append(item)}content.append(planned);return}
  const settings=node('div',null,'slwl-settings');settings.append(node('h3','Незаметный вход'),node('p','Настройки виджета действуют в этом браузере. Скрытый цветок можно вернуть через меню расширений.'),toggle('Показывать цветок',prefs.visible,v=>persist({visible:v})),range('Размер (px)',prefs.size,24,40,1,v=>persist({size:v})),range('Прозрачность',prefs.opacity,.25,1,.05,v=>persist({opacity:v})),choice('Значок',[['flower','Цветок'],['lily','Лилия'],['butterfly','Бабочка'],['paw','Лапка'],['fox','Лисичка']],prefs.icon,v=>persist({icon:v})),choice('Расположение',[['br','Справа снизу'],['bl','Слева снизу'],['tr','Справа сверху'],['tl','Слева сверху']],prefs.corner,v=>persist({corner:v,position:null})),choice('Раскрытие дока',[['list','Мини-список'],['petals','Лепестки']],prefs.mode,v=>persist({mode:v})),button('Вернуть цветок в выбранный угол',()=>persist({position:null})),node('h4','Закреплённые модули'));
- for(const id of ['almanac','core'])settings.append(toggle(PAGES[id][0],prefs.pins.includes(id),v=>persist({pins:v?[...prefs.pins,id]:prefs.pins.filter(x=>x!==id)})));settings.append(node('small','Уведомления не показываются. Никаких автоматических открытий.'));content.append(settings)
+ for(const id of ['almanac','silk','core'])settings.append(toggle(PAGES[id][0],prefs.pins.includes(id),v=>persist({pins:v?[...prefs.pins,id]:prefs.pins.filter(x=>x!==id)})));settings.append(node('small','Уведомления не показываются. Никаких автоматических открытий.'));content.append(settings)
  }
  function open(id='home'){if(!dialog)return;closeDock();if(!dialog.open){restoreFocus=document.activeElement;dialog.showModal()}show(id)}
- function mount(settingsHost,core,almanac){if(host)return;host=settingsHost;for(const [id,p] of [['core',core],['almanac',almanac]])if(p){const anchor=document.createComment('slwl-'+id);p.before(anchor);anchors.set(id,anchor);panels.set(id,p)}
+ function mount(settingsHost,core,almanac,silk){if(host)return;host=settingsHost;for(const [id,p] of [['core',core],['almanac',almanac],['silk',silk]])if(p){const anchor=document.createComment('slwl-'+id);p.before(anchor);anchors.set(id,anchor);panels.set(id,p)}
  fallback=button('Living World · открыть',()=>open('home'),'menu_button slwl-fallback','fa-seedling');host.append(fallback);
  flower=node('button',null,'slwl-flower');flower.type='button';flower.hidden=true;flower.setAttribute('aria-expanded','false');flower.title='Living World · перетащи, чтобы переместить';dock=node('div',null,'slwl-dock');dock.hidden=true;document.body.append(flower,dock);
  flower.addEventListener('pointerdown',ev=>{if(ev.button!==0)return;const r=flower.getBoundingClientRect();drag={id:ev.pointerId,x:ev.clientX,y:ev.clientY,left:r.left,top:r.top,moved:false};skipClick=false;flower.setPointerCapture?.(ev.pointerId)});
