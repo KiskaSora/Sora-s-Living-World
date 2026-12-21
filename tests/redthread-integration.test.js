@@ -1,0 +1,8 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {defaults,prefixes,append,replay,publicContext} from '../core/engine.js';
+import {threadModule,letterDraft} from '../modules/redthread/model.js';
+import {silkModule} from '../modules/silk/model.js';
+const p={action:'propose',actor:'a',target:'b',kind:'letter',goal:'PRIVATE PLAN',letterBody:'PRIVATE LETTER',quote:'text',message:0};
+test('plans rollback with branch and never enter public continuity',()=>{const d=defaults(),a=prefixes([{mes:'a'},{mes:'b'}]),b=prefixes([{mes:'a'},{mes:'c'}]);append(d,a,{redThread:[p]},'ai');assert.equal(replay(d,a,[threadModule]).modules.redthread.length,1);assert.equal(replay(d,b,[threadModule]).modules.redthread,undefined);assert.doesNotMatch(publicContext(replay(d,a,[threadModule])),/PRIVATE/);d.settings.modules.redthread=false;assert.equal(replay(d,a,[threadModule]).modules.redthread,undefined);d.settings.modules.redthread=true;assert.equal(replay(d,a,[threadModule]).modules.redthread.length,1)});
+test('letter bridge creates draft not sent letter; link replay is idempotent',()=>{const d=defaults(),k=prefixes([{mes:'a'}]);append(d,k,{redThread:[p]},'ai');const plan=replay(d,k,[silkModule,threadModule]).modules.redthread[0],letter=letterDraft(plan,[{id:'a',name:'A',player:false},{id:'b',name:'B',player:true}]);const patch={redThread:[{action:'link',id:plan.id,letterId:letter.id}],moduleData:{silk:{type:'create',letter}}};append(d,k,patch);append(d,k,patch);const w=replay(d,k,[silkModule,threadModule]);assert.equal(w.modules.silk.length,1);assert.equal(w.modules.silk[0].status,'draft');assert.equal(w.modules.redthread[0].letterId,letter.id);assert.equal(w.modules.redthread[0].status,'planned')});

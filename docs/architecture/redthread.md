@@ -1,0 +1,3 @@
+# Red Thread — NPC initiative
+
+Design: separate intentions from canon; reuse existing Core journal, profiles and Heartstrings, no separate scheduler or points. Types gift/courtship/meeting/date/reconcile/letter/proposal/care/promise/support. Explicit opt-in for joint analysis and solo NPC cue. Manual analysis, manual add and lifecycle controls; exact quote and known non-player actors for AI observations. Limit active intentions, dedup and suppress repeats after refusal. Surprise UI hides details; not a security boundary. Optional scoped cue is advisory only, no group injection. Letter bridge creates draft only. No fixed travel/delivery durations, no autonomous sending until shared TimeSource/Atlas and knowledge boundaries are implemented. Main only.
