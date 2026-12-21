@@ -1,0 +1,14 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as m from '../modules/heartstrings/model.js';
+const people=[{id:'a',name:'A',player:false},{id:'b',name:'B',player:true},{id:'c',name:'C',player:false}];
+const msg=[{name:'A',text:'Он боялся её потерять.'},{name:'B',user:true,text:'Я молчала.'}];
+const raw={actor:'a',target:'b',feelings:{love:'strong',trust:'fragile'},summary:'Любит, но не доверяет.',quote:'Он боялся её потерять.',message:0};
+const ev=(h,source='ai')=>({source,anchor:'x',patch:{heart:h}});
+test('observations require exact evidence and known non-player actor',()=>{assert.equal(m.groundObservations([raw],people,msg).length,1);assert.equal(m.groundObservations([{...raw,quote:'not in story'}],people,msg).length,0);assert.equal(m.groundObservations([{...raw,actor:'b',target:'a'},{...raw,target:'unknown'},{...raw,target:'a'}],people,msg).length,0)});
+test('partial changes preserve independent dimensions',()=>{let s=m.reduceHeart([],ev([raw]),{});s=m.reduceHeart(s,ev([{...raw,feelings:{trust:'growing'},summary:'Начал доверять.'}]),{});assert.equal(s.length,1);assert.equal(s[0].feelings.love,'strong');assert.equal(s[0].feelings.trust,'growing');assert.equal(s[0].history.length,2)});
+test('direction and unknown values are independent',()=>{const s=m.reduceHeart([],ev([raw,{...raw,actor:'b',target:'a',feelings:{trust:'stable'}}],'manual'),{});assert.equal(s.length,2);assert.equal(s[1].feelings.love,undefined)});
+test('manual lock protects record until unlocked',()=>{let s=m.reduceHeart([],ev([{...raw,locked:true}],'manual'),{});s=m.reduceHeart(s,ev([{...raw,feelings:{love:'absent'}}]),{});assert.equal(s[0].feelings.love,'strong');s=m.reduceHeart(s,ev([{actor:'a',target:'b',locked:false}],'manual'),{});s=m.reduceHeart(s,ev([{...raw,feelings:{love:'absent'}}]),{});assert.equal(s[0].feelings.love,'absent')});
+test('bad dimensions and self pairs rejected',()=>{assert.equal(m.reduceHeart([],ev([{actor:'a',target:'a',feelings:{love:'strong'}},{actor:'a',target:'b',feelings:{fake:'strong',trust:'999'}}]),{}).length,0)});
+test('duplicate observation not duplicated in history',()=>{const s=m.reduceHeart([],ev([raw]),{});assert.equal(m.reduceHeart(s,ev([raw]),{} )[0].history.length,1)});
+test('manual deletion removes only selected direction',()=>{const s=m.reduceHeart([],ev([raw,{...raw,actor:'c'}],'manual'),{});assert.equal(m.reduceHeart(s,ev([{actor:'a',target:'b',remove:true}],'manual'),{}).length,1)});
