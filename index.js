@@ -1,6 +1,7 @@
 import {defaults,clone,prefixes,replay,append,publicContext,dueEvents,clockValue} from './core/engine.js';
 import {analyze, requestJson} from './core/ai.js';
 import {createAlmanac} from './modules/almanac/index.js';
+import {createLauncher} from './ui/launcher.js';
 const KEY='sora_living_world', PROMPT='sora_living_world_continuity';
 const modules=new Map(), integrations=new Map();
 let epoch=0,busy=false,notice='',lastAttempt='',panel=null;
@@ -10,7 +11,7 @@ function doc(c){const v=c.chatMetadata[KEY];if(v?.version!==1||!Array.isArray(v.
 function save(c,d){c.chatMetadata[KEY]=d;(c.saveMetadataDebounced??c.saveMetadata)?.()}
 function active(c,d){return replay(d,prefixes(c.chat),[...modules.values()])}
 function inject(){const c=ctx();if(!c?.setExtensionPrompt)return;const s=session(),d=s&&doc(s);const text=d?.settings.enabled&&d.settings.inject&&!busy?publicContext(active(s,d),d.settings.budget):'';c.setExtensionPrompt(PROMPT,text,1,4,false,0)}
-function refresh(){inject();render();almanac.sync()}
+function refresh(){inject();render();almanac.sync();launcher.sync()}
 function patchSettings(change){const c=session();if(!c)return;const d=doc(c);Object.assign(d.settings,change);save(c,d);refresh()}
 function commit(patch,source='manual'){const c=session();if(!c)throw Error('No active chat');const d=doc(c);if(append(d,prefixes(c.chat),patch,source))save(c,d);refresh()}
 async function runAnalysis(automatic=false){const c=session();if(!c||busy||c.isGenerating?.())return;const d=doc(c);if(!d.settings.enabled)return;const keys=prefixes(c.chat),anchor=keys.at(-1);if(!anchor)return;
@@ -43,8 +44,9 @@ function render(){if(!panel)return;panel.replaceChildren();const c=session();if(
  panel.append(button('Экспорт состояния',()=>{const blob=new Blob([JSON.stringify({state:w,document:d},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob),a=el('a');a.href=url;a.download='living-world.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}));
  const details=el('details'),summary=el('summary','Данные ядра (спойлеры)'),pre=el('pre',JSON.stringify(w,null,2));details.append(summary,pre);panel.append(details);
 }
-function mount(){if(panel)return;const host=document.querySelector('#extensions_settings2')??document.querySelector('#extensions_settings');if(!host)return;const box=el('details'),title=el('summary',"Sora's Living World · Core");box.className='slw-core';panel=el('div');panel.className='slw-body';box.append(title,panel);host.append(box);almanac.mount(host);refresh()}
+function mount(){if(panel)return;const host=document.querySelector('#extensions_settings2')??document.querySelector('#extensions_settings');if(!host)return;const box=el('details'),title=el('summary',"Sora's Living World · Core");box.className='slw-core';panel=el('div');panel.className='slw-body';box.append(title,panel);host.append(box);almanac.mount(host);launcher.mount(host,box,host.querySelector('.slwa'));refresh()}
 const almanac=createAlmanac({session,enabled:()=>{const c=session();return !!c&&doc(c).settings.enabled&&doc(c).settings.modules.almanac!==false},world:()=>{const c=session();return c?active(c,doc(c)):null},request:async(system,payload,tokens)=>{const c=session();if(!c||busy||c.isGenerating?.())throw Error('Дождись завершения текущей генерации');busy=true;try{refresh();return await requestJson(c,system,payload,doc(c).settings.profile,tokens)}finally{busy=false;refresh()}}});
-globalThis.SoraLivingWorld=Object.freeze({version:'0.2.0',getState:()=>{const c=session();return c?clone(active(c,doc(c))):null},commit,analyze:()=>runAnalysis(),registerModule(m){if(!m?.id||typeof m.initial!=='function'||typeof m.reduce!=='function'||modules.has(m.id))throw Error('Invalid or duplicate module');modules.set(m.id,m);refresh();return ()=>{modules.delete(m.id);refresh()}},registerIntegration(name,reader){if(typeof reader!=='function')throw Error('Expected reader');integrations.set(name,reader)},async readIntegration(name){if(!integrations.has(name))return null;return clone(await integrations.get(name)())}});
+const launcher=createLauncher({session,coreEnabled:()=>{const c=session();return !!c&&doc(c).settings.enabled},almanacEnabled:()=>{const c=session();return !!c&&doc(c).settings.enabled&&doc(c).settings.modules.almanac!==false}});
+globalThis.SoraLivingWorld=Object.freeze({version:'0.3.0',getState:()=>{const c=session();return c?clone(active(c,doc(c))):null},commit,analyze:()=>runAnalysis(),registerModule(m){if(!m?.id||typeof m.initial!=='function'||typeof m.reduce!=='function'||modules.has(m.id))throw Error('Invalid or duplicate module');modules.set(m.id,m);refresh();return ()=>{modules.delete(m.id);refresh()}},registerIntegration(name,reader){if(typeof reader!=='function')throw Error('Expected reader');integrations.set(name,reader)},async readIntegration(name){if(!integrations.has(name))return null;return clone(await integrations.get(name)())}});
 function init(){const c=ctx();if(!c?.eventSource)return;const t=c.eventTypes??c.event_types??{};for(const k of ['CHAT_CHANGED','MESSAGE_EDITED','MESSAGE_DELETED','MESSAGE_SWIPED'])if(t[k])c.eventSource.on(t[k],onChange);if(t.MESSAGE_RECEIVED)c.eventSource.on(t.MESSAGE_RECEIVED,()=>{if(!busy)refresh()});if(t.MESSAGE_SENT)c.eventSource.on(t.MESSAGE_SENT,()=>{if(!busy)refresh()});if(t.GENERATION_ENDED)c.eventSource.on(t.GENERATION_ENDED,()=>{if(!busy)setTimeout(()=>void runAnalysis(true),250)});if(t.APP_READY)c.eventSource.on(t.APP_READY,mount);mount();refresh()}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
