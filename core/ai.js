@@ -14,7 +14,7 @@ export async function analyze(ctx, messages, world, settings) {
  if(settings.profile!=='current'){
    const svc=ctx.ConnectionManagerRequestService;
    if(typeof svc?.sendRequest!=='function')throw Error('Connection Manager unavailable');
-   return parseReply(await svc.sendRequest(settings.profile,[{role:'system',content:system},{role:'user',content:payload}],1800));
+   return parseReply(await svc.sendRequest(settings.profile,[{role:'system',content:system},{role:'user',content:payload}],1800,{includePreset:false,includeInstruct:false,stream:false,extractData:true}));
  }
  if(typeof ctx.generateRaw!=='function')throw Error('generateRaw unavailable');
  return parseReply(await ctx.generateRaw({systemPrompt:system,prompt:payload,responseLength:1800}));

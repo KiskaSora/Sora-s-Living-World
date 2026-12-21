@@ -16,7 +16,7 @@ Extensions → Install extension → https://github.com/KiskaSora/Sora-s-Living-
 
 ## API
 `globalThis.SoraLivingWorld.getState()` — копия состояния активного чата.
-`commit(patch)` — записать проверенный патч, привязанный к текущей ветке.
+`commit(patch)` — записать проверенный патч, привязанный к текущей ветке. Модуль может передать собственные JSON-данные через `patch.moduleData[идентификатор]`; AI не может записывать произвольные данные модуля.
 `registerModule({id,name,initial,reduce})` — редьюсер получает предыдущие данные модуля, событие журнала, снимок мира; активация в панели.
 `registerIntegration(name, reader)` / `readIntegration(name)` — регистрация и ручное чтение адаптера. Реальные адаптеры ещё не реализованы.
 `analyze()` — анализ новых сообщений вручную.

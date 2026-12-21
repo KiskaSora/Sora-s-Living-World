@@ -6,13 +6,13 @@ let epoch=0,busy=false,notice='',lastAttempt='',panel=null;
 const ctx=()=>globalThis.SillyTavern?.getContext?.();
 function session(){const c=ctx();if(!c?.chatMetadata||!Array.isArray(c.chat)||!c.chatId)return null;return c}
 function doc(c){const v=c.chatMetadata[KEY];if(v?.version!==1||!Array.isArray(v.journal))return defaults();return {...v,settings:{...defaults().settings,...v.settings,modules:{...v.settings?.modules}}}}
-function save(c,d){c.chatMetadata[KEY]=d;c.saveMetadata?.()}
+function save(c,d){c.chatMetadata[KEY]=d;(c.saveMetadataDebounced??c.saveMetadata)?.()}
 function active(c,d){return replay(d,prefixes(c.chat),[...modules.values()])}
 function inject(){const c=ctx();if(!c?.setExtensionPrompt)return;const s=session(),d=s&&doc(s);const text=d?.settings.enabled&&d.settings.inject&&!busy?publicContext(active(s,d),d.settings.budget):'';c.setExtensionPrompt(PROMPT,text,1,4,false,0)}
 function refresh(){inject();render()}
 function patchSettings(change){const c=session();if(!c)return;const d=doc(c);Object.assign(d.settings,change);save(c,d);refresh()}
 function commit(patch,source='manual'){const c=session();if(!c)throw Error('No active chat');const d=doc(c);if(append(d,prefixes(c.chat),patch,source))save(c,d);refresh()}
-async function runAnalysis(automatic=false){const c=session();if(!c||busy)return;const d=doc(c);if(!d.settings.enabled)return;const keys=prefixes(c.chat),anchor=keys.at(-1);if(!anchor)return;
+async function runAnalysis(automatic=false){const c=session();if(!c||busy||c.isGenerating?.())return;const d=doc(c);if(!d.settings.enabled)return;const keys=prefixes(c.chat),anchor=keys.at(-1);if(!anchor)return;
  const last=keys.reduce((n,k,i)=>d.journal.some(e=>e.anchor===k&&e.source==='ai')?i:n,-1);
  if(automatic&&(!d.settings.auto||lastAttempt===anchor||keys.length-1-last<d.settings.interval))return;
  const start=Math.max(0,c.chat.length-d.settings.depth,last+1);
@@ -20,7 +20,7 @@ async function runAnalysis(automatic=false){const c=session();if(!c||busy)return
  const token=epoch,chatId=c.chatId;lastAttempt=anchor;busy=true;notice='Анализ…';refresh();
  try{
   const patch=await analyze(c,clone(c.chat.slice(start).filter(m=>!m.is_system)),active(c,d),d.settings);
-  const now=session();if(!now||epoch!==token||now.chatId!==chatId||prefixes(now.chat).at(-1)!==anchor){notice='История изменилась — результат отброшен';return}
+  const now=session();if(!now||epoch!==token||now.chatId!==chatId||now.chatMetadata!==c.chatMetadata||prefixes(now.chat).at(-1)!==anchor){notice='История изменилась — результат отброшен';return}
   const latest=doc(now);if(!latest.settings.enabled)return;
   if(append(latest,keys,patch,'ai'))save(now,latest);notice='Анализ завершён';
  }catch(e){notice='Ошибка: '+String(e.message??e).slice(0,200)}
@@ -43,5 +43,5 @@ function render(){if(!panel)return;panel.replaceChildren();const c=session();if(
 }
 function mount(){if(panel)return;const host=document.querySelector('#extensions_settings2')??document.querySelector('#extensions_settings');if(!host)return;const box=el('details'),title=el('summary',"Sora's Living World · Core");box.className='slw-core';panel=el('div');panel.className='slw-body';box.append(title,panel);host.append(box);refresh()}
 globalThis.SoraLivingWorld=Object.freeze({version:'0.1.0',getState:()=>{const c=session();return c?clone(active(c,doc(c))):null},commit,analyze:()=>runAnalysis(),registerModule(m){if(!m?.id||typeof m.initial!=='function'||typeof m.reduce!=='function'||modules.has(m.id))throw Error('Invalid or duplicate module');modules.set(m.id,m);refresh();return ()=>{modules.delete(m.id);refresh()}},registerIntegration(name,reader){if(typeof reader!=='function')throw Error('Expected reader');integrations.set(name,reader)},async readIntegration(name){if(!integrations.has(name))return null;return clone(await integrations.get(name)())}});
-function init(){const c=ctx();if(!c?.eventSource)return;const t=c.event_types??{};for(const k of ['CHAT_CHANGED','MESSAGE_EDITED','MESSAGE_DELETED','MESSAGE_SWIPED'])if(t[k])c.eventSource.on(t[k],onChange);if(t.MESSAGE_RECEIVED)c.eventSource.on(t.MESSAGE_RECEIVED,()=>{if(busy)return;refresh();void runAnalysis(true)});if(t.APP_READY)c.eventSource.on(t.APP_READY,mount);mount();refresh()}
+function init(){const c=ctx();if(!c?.eventSource)return;const t=c.eventTypes??c.event_types??{};for(const k of ['CHAT_CHANGED','MESSAGE_EDITED','MESSAGE_DELETED','MESSAGE_SWIPED'])if(t[k])c.eventSource.on(t[k],onChange);if(t.MESSAGE_RECEIVED)c.eventSource.on(t.MESSAGE_RECEIVED,()=>{if(!busy)refresh()});if(t.MESSAGE_SENT)c.eventSource.on(t.MESSAGE_SENT,()=>{if(!busy)refresh()});if(t.GENERATION_ENDED)c.eventSource.on(t.GENERATION_ENDED,()=>{if(!busy)setTimeout(()=>void runAnalysis(true),250)});if(t.APP_READY)c.eventSource.on(t.APP_READY,mount);mount();refresh()}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
