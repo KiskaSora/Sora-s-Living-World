@@ -1,0 +1,6 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {defaults,prefixes,append,replay,publicContext} from '../core/engine.js';
+import {silkModule,phase} from '../modules/silk/model.js';
+test('letters follow canonical branch and disabled modules restore without loss',()=>{const d=defaults(),a=prefixes([{mes:'start'},{mes:'letter'}]),b=prefixes([{mes:'start'},{mes:'other'}]);append(d,a.slice(0,1),{clock:{day:1,minute:0}});append(d,a,{moduleData:{silk:{type:'create',letter:{id:'a',direction:'incoming',from:'A',to:'B',body:'PRIVATE'}}}});append(d,a,{moduleData:{silk:{type:'send',id:'a',delay:60}}});assert.equal(phase(replay(d,a,[silkModule]).modules.silk[0],{day:1,minute:59}),'transit');assert.equal(replay(d,b,[silkModule]).modules.silk.length,0);assert.doesNotMatch(publicContext(replay(d,a,[silkModule])),/PRIVATE/);d.settings.modules.silk=false;assert.equal(replay(d,a,[silkModule]).modules.silk,undefined);d.settings.modules.silk=true;assert.equal(replay(d,a,[silkModule]).modules.silk.length,1)});
+test('AI patches cannot create correspondence',()=>{const d=defaults();append(d,[],{moduleData:{silk:{type:'create',letter:{id:'a',from:'A',to:'B',body:'X'}}}},'ai');assert.equal(replay(d,[],[silkModule]).modules.silk.length,0)});
