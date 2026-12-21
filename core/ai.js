@@ -13,11 +13,11 @@ export async function analyze(ctx, messages, world, settings) {
  const payload=JSON.stringify({world,character:clean(card.description,1800),persona:clean(card.persona,1000),messages:messages.map(m=>({name:clean(m.name,100),user:!!m.is_user,text:clean(m.mes,5000)}))});
  return requestJson(ctx,system,payload,settings.profile,1800);
 }
-export async function requestJson(ctx,system,payload,profile='current',tokens=1800){
+export async function requestJson(ctx,system,payload,profile='current',tokens=1800,options={}){
  if(profile!=='current'){
    const svc=ctx.ConnectionManagerRequestService;
    if(typeof svc?.sendRequest!=='function')throw Error('Connection Manager unavailable');
-   return parseReply(await svc.sendRequest(profile,[{role:'system',content:system},{role:'user',content:payload}],tokens,{includePreset:false,includeInstruct:false,stream:false,extractData:true}));
+   return parseReply(await svc.sendRequest(profile,[{role:'system',content:system},{role:'user',content:payload}],tokens,{includePreset:options.useProfilePreset===true,includeInstruct:options.useProfilePreset===true,stream:false,extractData:true,...(options.signal?{signal:options.signal}:{})}));
  }
  if(typeof ctx.generateRaw!=='function')throw Error('generateRaw unavailable');
  return parseReply(await ctx.generateRaw({systemPrompt:system,prompt:payload,responseLength:tokens}));

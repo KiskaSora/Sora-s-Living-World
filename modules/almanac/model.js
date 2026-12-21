@@ -273,3 +273,8 @@ export const seed = [
     "note": "Авторский вариант"
   }
 ];
+
+export const ALMANAC_KINDS=['encyclopedia','nomina','lexicon','handmade','inspiration'];
+export function articleKey(a){return JSON.stringify([a.kind,a.title,a.kind==='nomina'?a.names:a.sections])}
+export function matchesArticle(a,query='',kind='all'){if(kind!=='all'&&a.kind!==kind)return false;const hay=[toText(a),a.setting,...(a.keywords??[])].join(' ').toLowerCase();return query.trim().toLowerCase().split(/\s+/).filter(Boolean).every(q=>hay.includes(q))}
+export function importEntries(raw){if(!Array.isArray(raw))throw Error('Ожидается массив статей из экспорта Almanac');if(raw.length>500)throw Error('Не более 500 записей за один импорт');const items=[];let rejected=0;for(const x of raw){try{if(!ALMANAC_KINDS.includes(x?.kind))throw Error('kind');const a=normalizeResult(x,x.kind);items.push({...a,setting:clip(x.setting,300),favorite:x.favorite===true})}catch{rejected++}}return {items,rejected}}
